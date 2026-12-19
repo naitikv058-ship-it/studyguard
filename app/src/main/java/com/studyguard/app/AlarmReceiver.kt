@@ -8,13 +8,18 @@ import androidx.core.content.ContextCompat
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        // सेशन खत्म: नोटिफिकेशन दो और सर्विस रोको
+        if (i.action == Scheduler.ACTION_END) {
+            val end = Prefs.sessionEnd(c)
+            if (end > 0 && System.currentTimeMillis() >= end - 5000) Notify.complete(c)
+            StudyService.stop(c)
+            return
+        }
         if (!Prefs.isActive(c)) {
             StudyService.stop(c)
             return
         }
         when (i.action) {
-            Scheduler.ACTION_END -> StudyService.stop(c)
-
             Scheduler.ACTION_CHECK -> {
                 val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
                 if (pm.isInteractive) {
@@ -22,6 +27,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     Scheduler.scheduleNextCheck(c)
                 } else {
                     Prefs.setWaiting(c, true)
+                    Notify.remind(c)
                     Scheduler.schedule(c, Scheduler.ACTION_DEADLINE, System.currentTimeMillis() + Prefs.DEADLINE_MS)
                 }
             }
