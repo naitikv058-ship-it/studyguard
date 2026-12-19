@@ -38,13 +38,7 @@ class StudyService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH_FG, "स्टडी मोड", NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(
-            NotificationChannel(CH_ALARM, "जागने का अलार्म", NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(null, null)
-            }
-        )
+        Notify.channels(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -69,8 +63,8 @@ class StudyService : Service() {
     private fun startFg() {
         val n: Notification = NotificationCompat.Builder(this, CH_FG)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("स्टडी मोड चालू है 📚")
-            .setContentText("पढ़ाई पर ध्यान दो। Shorts बंद हैं।")
+            .setContentTitle(S.t(this, "fg_title"))
+            .setContentText(S.t(this, "fg_text"))
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
@@ -104,8 +98,8 @@ class StudyService : Service() {
         )
         val n = NotificationCompat.Builder(this, CH_ALARM)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("उठो! पढ़ाई का टाइम है ⏰")
-            .setContentText("अलार्म बंद करने के लिए सवाल हल करो")
+            .setContentTitle(S.t(this, "alarm_title"))
+            .setContentText(S.t(this, "alarm_note"))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setFullScreenIntent(pi, true)
