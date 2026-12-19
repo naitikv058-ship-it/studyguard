@@ -51,7 +51,7 @@ class BlockerService : AccessibilityService() {
 
         val root = rootInActiveWindow ?: return
         if (pkg == IG) {
-            if (Prefs.blockShorts(this) && isInstagramReels(root)) block()
+            if (Prefs.blockReels(this) && isInstagramReels(root)) block()
         } else {
             handleYoutube(root)
         }
@@ -88,17 +88,17 @@ class BlockerService : AccessibilityService() {
             noMatchSince = now
         } else if (now - noMatchSince > 4000) { // चैनल का नाम लोड होने के लिए 4 सेकंड
             noMatchSince = 0L
-            block("ये वीडियो पढ़ाई वाले चैनल का नहीं है")
+            block(S.t(this, "toast_channel"))
         }
     }
 
-    private fun block(msg: String = "पढ़ाई का टाइम है! 📚") {
+    private fun block(msg: String? = null) {
         val now = SystemClock.uptimeMillis()
         // 2 सेकंड में बार-बार ब्लॉक हो तो सीधे होम
         if (now - lastBlock < 2000) performGlobalAction(GLOBAL_ACTION_HOME)
         else performGlobalAction(GLOBAL_ACTION_BACK)
         lastBlock = now
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, msg ?: S.t(this, "toast_block"), Toast.LENGTH_SHORT).show()
     }
 
     private fun hasAnyId(root: AccessibilityNodeInfo, ids: List<String>): Boolean =
