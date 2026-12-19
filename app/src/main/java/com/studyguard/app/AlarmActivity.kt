@@ -35,7 +35,7 @@ class AlarmActivity : Activity() {
             setBackgroundColor(Color.parseColor("#B71C1C"))
         }
         root.addView(TextView(this).apply {
-            text = "⏰ उठो! पढ़ाई का टाइम है"
+            text = S.t(this@AlarmActivity, "alarm_title")
             textSize = 26f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -49,7 +49,7 @@ class AlarmActivity : Activity() {
         root.addView(question)
         input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
-            hint = "जवाब"
+            hint = S.t(this@AlarmActivity, "alarm_hint")
             textSize = 24f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -57,7 +57,7 @@ class AlarmActivity : Activity() {
         }
         root.addView(input)
         root.addView(Button(this).apply {
-            text = "अलार्म बंद करो"
+            text = S.t(this@AlarmActivity, "alarm_btn")
             setOnClickListener { check() }
         })
         setContentView(root)
@@ -81,7 +81,7 @@ class AlarmActivity : Activity() {
             Scheduler.scheduleNextCheck(this)
             finish()
         } else {
-            Toast.makeText(this, "गलत! फिर से कोशिश करो", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, S.t(this, "wrong"), Toast.LENGTH_SHORT).show()
             newQuestion()
         }
     }
