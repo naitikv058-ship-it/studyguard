@@ -19,6 +19,7 @@ class StudyService : Service() {
 
     companion object {
         const val ACTION_RING = "com.studyguard.app.RING"
+        const val ACTION_ALARM = "com.studyguard.app.RING_ALARM"
         private const val CH_FG = "study_fg"
         private const val CH_ALARM = "study_alarm"
         private const val ID_FG = 1
@@ -43,12 +44,17 @@ class StudyService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startFg()
+        if (intent?.action == ACTION_ALARM) {
+            // रोज़ का समय / जागने का अलार्म: सेशन चालू हो या न हो, बजाओ
+            ring(intent.getStringExtra("title"), intent.getStringExtra("note"))
+            return START_NOT_STICKY
+        }
         if (!Prefs.isActive(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_RING) {
-            ring()
+            ring(null, null)
             return START_STICKY
         }
         // सेशन शुरू
@@ -89,17 +95,18 @@ class StudyService : Service() {
         registerReceiver(screenRx, IntentFilter(Intent.ACTION_SCREEN_ON))
     }
 
-    private fun ring() {
+    private fun ring(title: String?, note: String?) {
         AlarmPlayer.start(this)
         val intent = Intent(this, AlarmActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (title != null) intent.putExtra("title", title)
         val pi = PendingIntent.getActivity(
             this, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val n = NotificationCompat.Builder(this, CH_ALARM)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(S.t(this, "alarm_title"))
-            .setContentText(S.t(this, "alarm_note"))
+            .setContentTitle(title ?: S.t(this, "alarm_title"))
+            .setContentText(note ?: S.t(this, "alarm_note"))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setFullScreenIntent(pi, true)
