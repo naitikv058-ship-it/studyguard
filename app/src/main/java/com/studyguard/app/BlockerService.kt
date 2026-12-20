@@ -7,11 +7,10 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 
 /**
- * स्टडी सेशन के दौरान:
- *  - Instagram Reels और YouTube Shorts खुलते ही बाहर निकाल देता है
- *  - YouTube पर सिर्फ़ चुने हुए चैनल के वीडियो चलने देता है (अगर लिस्ट भरी है)
+ * 1) हर समय (स्टडी चालू हो या नहीं): Reels/Shorts की गिनती करता है। रोज़ की लिमिट पार हुई तो ब्लॉक।
+ * 2) स्टडी सेशन के दौरान: Reels/Shorts खुलते ही बाहर निकाल देता है और YouTube पर सिर्फ़ चुने हुए चैनल चलने देता है।
  *
- * ध्यान दो: ऐप्स की view-id हर अपडेट में बदल सकती हैं। अगर ब्लॉक काम न करे तो IDs अपडेट करनी पड़ेंगी।
+ * ध्यान दो: ऐप्स की view-id हर अपडेट में बदल सकती हैं। गिनती अंदाज़न है (स्वाइप के हिसाब से)।
  */
 class BlockerService : AccessibilityService() {
 
@@ -36,24 +35,84 @@ class BlockerService : AccessibilityService() {
     private var noMatchSince = 0L
     private var lastBlock = 0L
 
+    // गिनती की स्थिति
+    private var inReels = false
+    private var lastEventAt = 0L
+    private var lastReelsSeen = 0L
+    private var lastCountAt = 0L
+
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e == null) return
-        if (!Prefs.isActive(this)) {
-            noMatchSince = 0L
-            return
-        }
         val pkg = e.packageName?.toString() ?: return
         if (pkg != IG && pkg != YT) return
-
         val now = SystemClock.uptimeMillis()
+
+        // अगला रील/शॉर्ट: स्वाइप पर स्क्रॉल इवेंट आता है
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            if (inReels && now - lastReelsSeen < 2500) onReelScroll(e, now)
+            return
+        }
+
         if (now - lastRun < 400) return
         lastRun = now
-
         val root = rootInActiveWindow ?: return
-        if (pkg == IG) {
-            if (Prefs.blockReels(this) && isInstagramReels(root)) block()
+        val study = Prefs.isActive(this)
+
+        val reels = if (pkg == IG) isInstagramReels(root) else hasAnyId(root, YT_SHORTS_IDS)
+        if (reels) {
+            lastReelsSeen = now
+            onReelsVisible(pkg, now, study)
         } else {
-            handleYoutube(root)
+            inReels = false
+            if (pkg == YT && study) handleYoutubeWatch(root) else noMatchSince = 0L
+        }
+        lastEventAt = now
+    }
+
+    private fun isLimitReached(): Boolean =
+        Prefs.limitOn(this) && Prefs.reelCount(this) >= Prefs.limit(this)
+
+    private fun onReelsVisible(pkg: String, now: Long, study: Boolean) {
+        val blockInStudy = study && (if (pkg == IG) Prefs.blockReels(this) else Prefs.blockShorts(this))
+        if (blockInStudy) {
+            inReels = false
+            block()
+            return
+        }
+        if (isLimitReached()) {
+            inReels = false
+            block(S.t(this, "limit_reached"))
+            return
+        }
+        if (!inReels || now - lastEventAt > 5000) {
+            // रील्स में नया प्रवेश: पहला रील गिनो
+            inReels = true
+            countOne(now)
+        } else {
+            Prefs.addReelMs(this, minOf(now - lastEventAt, 3000L))
+        }
+    }
+
+    private fun onReelScroll(e: AccessibilityEvent, now: Long) {
+        val id = e.source?.viewIdResourceName ?: ""
+        if (id.contains("comment", true)) return // कमेंट स्क्रॉल को मत गिनो
+        if (now - lastCountAt < 700) return // एक स्वाइप = एक गिनती
+        if (isLimitReached()) {
+            inReels = false
+            block(S.t(this, "limit_reached"))
+            return
+        }
+        countOne(now)
+    }
+
+    private fun countOne(now: Long) {
+        lastCountAt = now
+        val n = Prefs.addReel(this)
+        if (Prefs.limitOn(this)) {
+            val left = Prefs.limit(this) - n
+            if (left in 1..3) {
+                Toast.makeText(this, S.f(this, "n_left", left), Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -65,11 +124,7 @@ class BlockerService : AccessibilityService() {
         }
     }
 
-    private fun handleYoutube(root: AccessibilityNodeInfo) {
-        if (Prefs.blockShorts(this) && hasAnyId(root, YT_SHORTS_IDS)) {
-            block()
-            return
-        }
+    private fun handleYoutubeWatch(root: AccessibilityNodeInfo) {
         val allowed = Prefs.channels(this)
         if (allowed.isEmpty() || !hasAnyId(root, YT_WATCH_IDS)) {
             noMatchSince = 0L
