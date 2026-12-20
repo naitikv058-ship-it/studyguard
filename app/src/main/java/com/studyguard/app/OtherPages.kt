@@ -118,6 +118,24 @@ private fun MainActivity.limitCard(): LinearLayout {
                 showTab()
             }
         )
+        c.addView(btn(t("x_limit_type"), false) {
+            val et = EditText(this)
+            et.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            et.hint = t("x_limit_hint")
+            et.setText(Prefs.limit(this).toString())
+            AlertDialog.Builder(this)
+                .setTitle(t("x_limit_type"))
+                .setView(et)
+                .setPositiveButton(t("x_ok")) { _, _ ->
+                    val v = et.text.toString().trim().toIntOrNull()
+                    if (v != null && v in 1..1000) {
+                        Prefs.setLimit(this, v)
+                        showTab()
+                    }
+                }
+                .setNegativeButton(t("x_cancel"), null)
+                .show()
+        }, lp(MATCH, WRAP, 12))
     }
     return c
 }
@@ -129,6 +147,7 @@ fun MainActivity.alarmPage(): View {
     col.addView(tv(t("x_tab_alarm"), 26f, p.text, true))
     col.addView(sleepCard(), lp(MATCH, WRAP, 16))
     col.addView(alarmsCard(), lp(MATCH, WRAP, 14))
+    col.addView(toneCard(), lp(MATCH, WRAP, 14))
     return col
 }
 
@@ -225,6 +244,27 @@ private fun MainActivity.alarmsCard(): LinearLayout {
     return c
 }
 
+private fun MainActivity.toneCard(): LinearLayout {
+    val c = card()
+    c.addView(sectionTitle(t("x_tone_title"), t("x_tone_hint")))
+    val name = P2.toneName(this)
+    c.addView(info(t("x_tone_title"), if (name.isEmpty()) t("x_tone_default") else name))
+    c.addView(btn(t("x_tone_list"), false) { pickTone(0) }, lp(MATCH, WRAP, 12))
+    c.addView(btn(t("x_tone_file"), false) { pickTone(1) }, lp(MATCH, WRAP, 8))
+    c.addView(btn(t("x_tone_app"), false) { pickTone(2) }, lp(MATCH, WRAP, 8))
+    c.addView(btn(t("x_tone_test"), true) {
+        AlarmPlayer.start(this)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ AlarmPlayer.stop(this) }, 5000)
+    }, lp(MATCH, WRAP, 12))
+    if (name.isNotEmpty()) {
+        c.addView(btn(t("x_tone_reset"), false) {
+            P2.setTone(this, "", "")
+            showTab()
+        }, lp(MATCH, WRAP, 8))
+    }
+    return c
+}
+
 // ====================== सेटिंग्स पेज ======================
 
 fun MainActivity.settingsPage(): View {
@@ -295,6 +335,13 @@ fun MainActivity.settingsPage(): View {
     pc0.addView(switchRow(t("strict"), Prefs.strict(this)) { Prefs.setStrict(this, it) })
     col.addView(pc0, lp(MATCH, WRAP, 14))
 
+    // क्या ब्लॉक करना है + परमिशन (यहीं सब बदलो)
+    col.addView(tv(t("x_block_title"), 20f, p.text, true), lp(MATCH, WRAP, 22))
+    col.addView(smartCard(), lp(MATCH, WRAP, 10))
+    col.addView(appsCard(), lp(MATCH, WRAP, 14))
+    col.addView(planCard(), lp(MATCH, WRAP, 14))
+    col.addView(accessCard(), lp(MATCH, WRAP, 14))
+
     // गिनती दिखाने के तरीके
     val oc = card()
     oc.addView(tv(t("x_tab_reels"), 18f, p.text, true))
@@ -327,7 +374,7 @@ fun MainActivity.settingsPage(): View {
     })
     col.addView(pc, lp(MATCH, WRAP, 14))
 
-    val ver = tv("StudyGuard v1.3", 12f, p.sub)
+    val ver = tv("StudyGuard v1.4", 12f, p.sub)
     ver.gravity = Gravity.CENTER
     col.addView(ver, lp(MATCH, WRAP, 18))
     return col
