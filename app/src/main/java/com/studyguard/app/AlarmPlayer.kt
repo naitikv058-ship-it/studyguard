@@ -20,10 +20,18 @@ object AlarmPlayer {
         oldVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
         am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
 
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val def = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        try {
-            player = MediaPlayer().apply {
+        val saved = P2.toneUri(c)
+        player = if (saved.isNotEmpty()) make(c, android.net.Uri.parse(saved)) else null
+        if (player == null) player = make(c, def)
+        val v = c.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 500), 0))
+    }
+
+    private fun make(c: Context, uri: android.net.Uri): MediaPlayer? {
+        return try {
+            MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -36,10 +44,8 @@ object AlarmPlayer {
                 start()
             }
         } catch (e: Exception) {
-            player = null
+            null
         }
-        val v = c.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 500), 0))
     }
 
     fun stop(c: Context) {
