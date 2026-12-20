@@ -3,6 +3,30 @@ package com.studyguard.app
 /** v1.3 के नए टेक्स्ट: क्रम English, हिन्दी */
 object S2 {
     val m: Map<String, Array<String>> = mapOf(
+        "x_tab_clock" to arrayOf("Clock", "घड़ी"),
+        "x_studied_now" to arrayOf("Studying: {0} min in this session", "इस सेशन में पढ़ाई: {0} मिनट"),
+        "x_no_session" to arrayOf("No study session running", "अभी पढ़ाई का सेशन चालू नहीं"),
+        "x_keep_on" to arrayOf("Keep screen on in Clock", "घड़ी खुली हो तो स्क्रीन चालू रखो"),
+        "x_tap_full" to arrayOf("Tap the clock for full screen", "फुल स्क्रीन के लिए घड़ी पर टैप करो"),
+        "x_block_edit" to arrayOf("✏️ Change what to block & permissions", "✏️ क्या ब्लॉक करना है और परमिशन बदलो"),
+        "x_block_title" to arrayOf("Blocking & permissions", "ब्लॉक और परमिशन"),
+        "x_limit_type" to arrayOf("Type your own number", "अपना नंबर लिखो"),
+        "x_limit_hint" to arrayOf("Reels per day (1 to 1000)", "दिन में कितनी Reels (1 से 1000)"),
+        "x_tone_title" to arrayOf("Alarm sound", "अलार्म की आवाज़"),
+        "x_tone_default" to arrayOf("Phone's default alarm sound", "फोन की डिफ़ॉल्ट अलार्म आवाज़"),
+        "x_tone_list" to arrayOf("Phone ringtones", "फोन की रिंगटोन"),
+        "x_tone_file" to arrayOf("Audio file", "ऑडियो फाइल"),
+        "x_tone_app" to arrayOf("From another app", "दूसरे ऐप से"),
+        "x_tone_reset" to arrayOf("Use default sound", "डिफ़ॉल्ट आवाज़ लगाओ"),
+        "x_tone_test" to arrayOf("▶ Play 5 sec test", "▶ 5 सेकंड टेस्ट सुनो"),
+        "x_tone_hint" to arrayOf(
+            "Pick any song: from Files, Musicly, or any app that shares audio. It plays for every alarm.",
+            "कोई भी गाना चुनो: Files, Musicly या ऑडियो शेयर करने वाले किसी भी ऐप से। हर अलार्म में यही बजेगा।"
+        ),
+        "x_tone_set" to arrayOf("Alarm sound changed", "अलार्म की आवाज़ बदल गई"),
+        "x_tone_fail" to arrayOf("Could not use that file", "वो फाइल नहीं लग पाई"),
+        "x_dbg_title" to arrayOf("Last YouTube check", "आख़िरी YouTube जाँच"),
+        "x_dbg_none" to arrayOf("Nothing yet. Open a YouTube video in study time.", "अभी कुछ नहीं। पढ़ाई के समय YouTube पर कोई वीडियो खोलो।"),
         "x_tab_study" to arrayOf("Study", "पढ़ाई"),
         "x_tab_reels" to arrayOf("Reels", "रील्स"),
         "x_tab_alarm" to arrayOf("Alarm", "अलार्म"),
