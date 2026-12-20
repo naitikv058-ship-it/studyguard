@@ -1,5 +1,6 @@
 package com.studyguard.app
 
+import android.app.DatePickerDialog
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -10,8 +11,12 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
-/** सेटिंग्स: भाषा, थीम, नोटिफिकेशन, परमिशन, प्लान बदलना। */
+/** सेटिंग्स: भाषा, थीम, प्रोफ़ाइल, नोटिफिकेशन, परमिशन, प्लान बदलना। */
 class SettingsActivity : BaseActivity() {
 
     override fun onResume() {
@@ -61,6 +66,34 @@ class SettingsActivity : BaseActivity() {
         )
         col.addView(tc, lp(MATCH, WRAP, 14))
 
+        // स्टडी प्रोफ़ाइल: क्लास, एग्ज़ाम तारीख, सख़्त मोड
+        val pc0 = card()
+        pc0.addView(tv(t("profile"), 18f, p.text, true))
+        pc0.addView(info(t("class_label"), S.classLabel(this, Prefs.studentClass(this))))
+        val exam = Prefs.examDay(this)
+        val examText = if (exam > 0L) SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(exam))
+        else t("not_set")
+        val examRow = LinearLayout(this)
+        examRow.orientation = LinearLayout.HORIZONTAL
+        examRow.gravity = Gravity.CENTER_VERTICAL
+        examRow.addView(info(t("exam_date"), examText), LinearLayout.LayoutParams(0, WRAP, 1f))
+        val setB = tv(t("set"), 15f, p.accent, true)
+        setB.setPadding(dp(12), dp(8), dp(8), dp(8))
+        setB.setOnClickListener { pickExamDate() }
+        examRow.addView(setB)
+        if (exam > 0L) {
+            val clr = tv(t("clear"), 15f, p.sub, true)
+            clr.setPadding(dp(8), dp(8), dp(4), dp(8))
+            clr.setOnClickListener {
+                Prefs.setExamDay(this, 0L)
+                build()
+            }
+            examRow.addView(clr)
+        }
+        pc0.addView(examRow)
+        pc0.addView(switchRow(t("strict"), Prefs.strict(this)) { Prefs.setStrict(this, it) })
+        col.addView(pc0, lp(MATCH, WRAP, 14))
+
         // नोटिफिकेशन
         val nc = card()
         nc.addView(tv(t("notifications"), 18f, p.text, true))
@@ -93,7 +126,7 @@ class SettingsActivity : BaseActivity() {
             startActivity(i)
         }, lp(MATCH, WRAP, 18))
 
-        val ver = tv("StudyGuard v1.1", 12f, p.sub)
+        val ver = tv("StudyGuard v1.2", 12f, p.sub)
         ver.gravity = Gravity.CENTER
         col.addView(ver, lp(MATCH, WRAP, 18))
 
@@ -101,6 +134,23 @@ class SettingsActivity : BaseActivity() {
         sv.setBackgroundColor(p.bg)
         sv.addView(col)
         setContentView(sv)
+    }
+
+    private fun pickExamDate() {
+        val cal = Calendar.getInstance()
+        if (Prefs.examDay(this) > 0L) cal.timeInMillis = Prefs.examDay(this)
+        val dlg = DatePickerDialog(
+            this,
+            { _, y, m, d ->
+                val picked = Calendar.getInstance()
+                picked.set(y, m, d, 0, 0, 0)
+                picked.set(Calendar.MILLISECOND, 0)
+                Prefs.setExamDay(this, picked.timeInMillis)
+                build()
+            },
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)
+        )
+        dlg.show()
     }
 
     private fun permRow(title: String, ok: Boolean, action: String, onClick: () -> Unit): LinearLayout {
