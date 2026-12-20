@@ -11,7 +11,10 @@ class AlarmReceiver : BroadcastReceiver() {
         // सेशन खत्म: नोटिफिकेशन दो और सर्विस रोको
         if (i.action == Scheduler.ACTION_END) {
             val end = Prefs.sessionEnd(c)
-            if (end > 0 && System.currentTimeMillis() >= end - 5000) Notify.complete(c)
+            if (end > 0 && System.currentTimeMillis() >= end - 5000) {
+                Session.completed(c)
+                Notify.complete(c)
+            }
             StudyService.stop(c)
             return
         }
