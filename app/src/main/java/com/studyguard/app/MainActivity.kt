@@ -1,7 +1,13 @@
 package com.studyguard.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import java.io.File
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
@@ -24,6 +30,8 @@ class MainActivity : BaseActivity() {
     var builtActive = false
     private var asked = false
     var tab = 0
+    var full = false
+    var tickHook: (() -> Unit)? = null
     private lateinit var holder: FrameLayout
     private lateinit var navHolder: LinearLayout
 
@@ -82,11 +90,18 @@ class MainActivity : BaseActivity() {
         timeTv = null
         fillV = null
         restV = null
+        tickHook = null
         builtActive = Prefs.isActive(this)
+        if (tab == 1 && P2.keepOn(this)) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         val body: View = when (tab) {
             0 -> studyPage()
-            1 -> reelsPage()
-            2 -> alarmPage()
+            1 -> clockPage()
+            2 -> reelsPage()
+            3 -> alarmPage()
             else -> settingsPage()
         }
         val sv = ScrollView(this)
@@ -96,10 +111,125 @@ class MainActivity : BaseActivity() {
         fillNav()
     }
 
+    fun goTab(i: Int) {
+        tab = i
+        getSharedPreferences("studyguard", MODE_PRIVATE).edit().putInt("tab", i).apply()
+        showTab()
+    }
+
+    /** घड़ी को फुल स्क्रीन करो / वापस लाओ। */
+    fun toggleFull() {
+        full = !full
+        navHolder.visibility = if (full) View.GONE else View.VISIBLE
+        if (full) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        } else {
+            applyBars()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (full) toggleFull() else super.onBackPressed()
+    }
+
+    // ---------- अलार्म की आवाज़ चुनना ----------
+    /** kind: 0 = फोन की रिंगटोन लिस्ट, 1 = ऑडियो फाइल, 2 = दूसरे ऐप से */
+    fun pickTone(kind: Int) {
+        try {
+            when (kind) {
+                0 -> {
+                    val i = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                    i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                    i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                    i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    startActivityForResult(i, 101)
+                }
+                1 -> {
+                    val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    i.addCategory(Intent.CATEGORY_OPENABLE)
+                    i.type = "audio/*"
+                    startActivityForResult(i, 102)
+                }
+                else -> {
+                    val g = Intent(Intent.ACTION_GET_CONTENT)
+                    g.addCategory(Intent.CATEGORY_OPENABLE)
+                    g.type = "audio/*"
+                    startActivityForResult(Intent.createChooser(g, t("x_tone_app")), 103)
+                }
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, t("x_tone_fail"), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == 101) {
+            @Suppress("DEPRECATION")
+            val u = data.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            if (u == null) {
+                P2.setTone(this, "", "")
+            } else {
+                val name = try {
+                    RingtoneManager.getRingtone(this, u).getTitle(this)
+                } catch (e: Exception) {
+                    "Ringtone"
+                }
+                P2.setTone(this, u.toString(), name)
+            }
+            Toast.makeText(this, t("x_tone_set"), Toast.LENGTH_SHORT).show()
+            showTab()
+        } else if (requestCode == 102 || requestCode == 103) {
+            val u = data.data ?: return
+            copyTone(u)
+        }
+    }
+
+    /** चुनी हुई ऑडियो फाइल को ऐप के अंदर कॉपी कर लो, ताकि बाद में परमिशन की दिक्कत न आए। */
+    private fun copyTone(u: Uri) {
+        Thread {
+            var ok = false
+            var shown = "Audio"
+            try {
+                contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
+                    if (cur.moveToFirst()) shown = cur.getString(0) ?: "Audio"
+                }
+                val f = File(filesDir, "tone_" + System.currentTimeMillis())
+                contentResolver.openInputStream(u)?.use { ins ->
+                    f.outputStream().use { out -> ins.copyTo(out) }
+                }
+                if (f.length() in 1..(30L * 1024 * 1024)) {
+                    val old = P2.toneUri(this)
+                    if (old.startsWith("file:")) {
+                        try {
+                            File(Uri.parse(old).path ?: "").delete()
+                        } catch (_: Exception) {
+                        }
+                    }
+                    P2.setTone(this, Uri.fromFile(f).toString(), shown)
+                    ok = true
+                } else {
+                    f.delete()
+                }
+            } catch (_: Exception) {
+            }
+            runOnUiThread {
+                Toast.makeText(this, t(if (ok) "x_tone_set" else "x_tone_fail"), Toast.LENGTH_SHORT).show()
+                if (ok) showTab()
+            }
+        }.start()
+    }
+
     private fun fillNav() {
         navHolder.removeAllViews()
         val items = listOf(
-            "📚" to "x_tab_study", "🎬" to "x_tab_reels",
+            "📚" to "x_tab_study", "🕐" to "x_tab_clock", "🎬" to "x_tab_reels",
             "⏰" to "x_tab_alarm", "⚙️" to "x_tab_settings"
         )
         items.forEachIndexed { i, it ->
@@ -115,16 +245,13 @@ class MainActivity : BaseActivity() {
             lb.gravity = Gravity.CENTER
             lb.typeface = if (sel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             col.addView(lb)
-            col.setOnClickListener {
-                tab = i
-                getSharedPreferences("studyguard", MODE_PRIVATE).edit().putInt("tab", i).apply()
-                showTab()
-            }
+            col.setOnClickListener { goTab(i) }
             navHolder.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
     }
 
     private fun update() {
+        tickHook?.invoke()
         val active = Prefs.isActive(this)
         if (tab == 0 && active != builtActive) {
             showTab()
