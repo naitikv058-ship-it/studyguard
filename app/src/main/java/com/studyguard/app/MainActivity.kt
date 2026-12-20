@@ -10,16 +10,20 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.random.Random
 
-/** होम स्क्रीन: काउंटडाउन, प्लान और स्टेटस। */
+/** होम स्क्रीन: काउंटडाउन, आज के आँकड़े, प्लान और स्टेटस। */
 class MainActivity : BaseActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -28,6 +32,7 @@ class MainActivity : BaseActivity() {
     private var restV: View? = null
     private var builtActive = false
     private var asked = false
+    private val red = Color.parseColor("#EF4444")
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -74,6 +79,8 @@ class MainActivity : BaseActivity() {
         col.addView(head)
 
         col.addView(hero(), lp(MATCH, WRAP, 18))
+        col.addView(miniRow(), lp(MATCH, WRAP, 14))
+        col.addView(todayCard(), lp(MATCH, WRAP, 14))
         col.addView(planCard(), lp(MATCH, WRAP, 14))
         col.addView(accessibilityCard(), lp(MATCH, WRAP, 14))
 
@@ -99,6 +106,19 @@ class MainActivity : BaseActivity() {
         }
         v.setOnClickListener { onClick() }
         return v
+    }
+
+    private fun progress(frac: Float, fillColor: Int, trackColor: Int): LinearLayout {
+        val track = LinearLayout(this)
+        track.orientation = LinearLayout.HORIZONTAL
+        track.background = rbg(this, trackColor, 4)
+        val fill = View(this)
+        fill.background = rbg(this, fillColor, 4)
+        val rest = View(this)
+        val f = frac.coerceIn(0f, 1f)
+        track.addView(fill, LinearLayout.LayoutParams(0, MATCH, f * 100f))
+        track.addView(rest, LinearLayout.LayoutParams(0, MATCH, (1f - f) * 100f))
+        return track
     }
 
     private fun hero(): LinearLayout {
@@ -154,6 +174,98 @@ class MainActivity : BaseActivity() {
         return h
     }
 
+    /** स्ट्रीक और एग्ज़ाम काउंटडाउन। */
+    private fun miniRow(): LinearLayout {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+
+        val sc = card()
+        sc.gravity = Gravity.CENTER
+        val st = tv(f("streak", Prefs.streak(this)), 15f, p.text, true)
+        st.gravity = Gravity.CENTER
+        sc.addView(st)
+        row.addView(sc, LinearLayout.LayoutParams(0, MATCH, 1f))
+
+        val days = Prefs.daysToExam(this)
+        if (days != null) {
+            val ec = card()
+            ec.gravity = Gravity.CENTER
+            val label = if (days == 0) t("exam_today") else f("exam_days", days)
+            val ev = tv(label, 15f, p.text, true)
+            ev.gravity = Gravity.CENTER
+            ec.addView(ev)
+            val l = LinearLayout.LayoutParams(0, MATCH, 1f)
+            l.leftMargin = dp(10)
+            row.addView(ec, l)
+        }
+        return row
+    }
+
+    /** आज की Reels/Shorts गिनती, पिछले 7 दिन और आज का फोकस। */
+    private fun todayCard(): LinearLayout {
+        val c = card()
+        val n = Prefs.reelCount(this)
+        val on = Prefs.limitOn(this)
+        val lim = Prefs.limit(this)
+        val locked = on && n >= lim
+
+        c.addView(tv(t("today_reels"), 18f, p.text, true))
+        val big = tv(
+            if (on) f("watched_of", n, lim) else f("watched_n", n), 32f,
+            if (locked) red else p.accent, true
+        )
+        big.setPadding(0, dp(6), 0, dp(6))
+        c.addView(big)
+        if (on) {
+            val frac = if (lim > 0) n.toFloat() / lim else 0f
+            c.addView(progress(frac, if (locked) red else p.accent, p.track), lp(MATCH, dp(8)))
+        }
+        val mins = (Prefs.reelMs(this) / 60_000L).toInt()
+        val tm = tv(f("time_spent", mins), 14f, p.sub)
+        tm.setPadding(0, dp(8), 0, 0)
+        c.addView(tm)
+        if (locked) {
+            val lr = tv(t("limit_reached"), 13f, red)
+            lr.setPadding(0, dp(4), 0, 0)
+            c.addView(lr)
+        }
+
+        val l7 = tv(t("last7"), 13f, p.sub)
+        l7.setPadding(0, dp(16), 0, dp(6))
+        c.addView(l7)
+        c.addView(barChart(on, lim))
+
+        val ft = tv(f("focus_today", Prefs.focusMinToday(this)), 15f, p.text, true)
+        ft.setPadding(0, dp(14), 0, 0)
+        c.addView(ft)
+        return c
+    }
+
+    private fun barChart(on: Boolean, lim: Int): LinearLayout {
+        val data = Prefs.history(this)
+        var maxV = 1
+        for (d in data) if (d.second > maxV) maxV = d.second
+        if (on && lim > maxV) maxV = lim
+        val maxH = dp(70)
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.BOTTOM
+        for (d in data) {
+            val colL = LinearLayout(this)
+            colL.orientation = LinearLayout.VERTICAL
+            colL.gravity = Gravity.CENTER_HORIZONTAL
+            val num = tv(d.second.toString(), 11f, p.sub)
+            colL.addView(num)
+            val bar = View(this)
+            val h = (maxH * d.second / maxV).coerceAtLeast(dp(3))
+            bar.background = rbg(this, if (on && d.second >= lim) red else p.accent, 4)
+            colL.addView(bar, LinearLayout.LayoutParams(dp(14), h))
+            colL.addView(tv(d.first.take(3), 11f, p.sub))
+            row.addView(colL, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        return row
+    }
+
     private fun planCard(): LinearLayout {
         val c = card()
         val top = LinearLayout(this)
@@ -170,6 +282,7 @@ class MainActivity : BaseActivity() {
         top.addView(edit)
         c.addView(top)
 
+        c.addView(info(t("class_label"), S.classLabel(this, Prefs.studentClass(this))))
         c.addView(info(t("focus_time"), f("n_min", Prefs.focusMin(this))))
         val ch = Prefs.channelList(this)
         c.addView(info(t("channels_label"), if (ch.isEmpty()) t("all_channels") else ch.joinToString(", ")))
@@ -177,6 +290,12 @@ class MainActivity : BaseActivity() {
         if (Prefs.blockReels(this)) blocked.add("Instagram Reels")
         if (Prefs.blockShorts(this)) blocked.add("YouTube Shorts")
         c.addView(info(t("blocked_label"), if (blocked.isEmpty()) t("nothing") else blocked.joinToString(", ")))
+        c.addView(
+            info(
+                t("limit_label"),
+                if (Prefs.limitOn(this)) f("n_reels", Prefs.limit(this)) else t("off")
+            )
+        )
         c.addView(
             info(
                 t("sleep_label"),
@@ -205,6 +324,31 @@ class MainActivity : BaseActivity() {
     }
 
     private fun confirmStop() {
+        if (Prefs.strict(this)) {
+            // सख़्त मोड: रोकने के लिए सवाल हल करना पड़ेगा
+            val x = Random.nextInt(12, 40)
+            val y = Random.nextInt(3, 10)
+            val z = Random.nextInt(5, 30)
+            val answer = x * y + z
+            val et = EditText(this)
+            et.inputType = InputType.TYPE_CLASS_NUMBER
+            et.hint = t("alarm_hint")
+            AlertDialog.Builder(this)
+                .setTitle(t("stop_title"))
+                .setMessage(f("strict_msg", "$x × $y + $z"))
+                .setView(et)
+                .setPositiveButton(t("yes_stop")) { _, _ ->
+                    if (et.text.toString().trim().toIntOrNull() == answer) {
+                        Session.stop(this)
+                        build()
+                    } else {
+                        Toast.makeText(this, t("wrong"), Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton(t("keep_going"), null)
+                .show()
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle(t("stop_title"))
             .setMessage(t("stop_msg"))
