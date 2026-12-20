@@ -175,8 +175,79 @@ object S {
             "ये वीडियो पढ़ाई वाले चैनल का नहीं है",
             "हा व्हिडिओ परवानगी असलेल्या चॅनलचा नाही",
             "এই ভিডিও অনুমোদিত চ্যানেলের নয়"
-        )
+        ),
+        "w0_title" to arrayOf("Which class are you in?", "आप किस क्लास में हो?", "तुम्ही कोणत्या इयत्तेत आहात?", "আপনি কোন ক্লাসে পড়েন?"),
+        "w0_sub" to arrayOf(
+            "We'll suggest a study time that fits you.",
+            "हम आपके हिसाब से पढ़ाई का समय सुझाएँगे।",
+            "आम्ही तुमच्यासाठी योग्य अभ्यास वेळ सुचवू.",
+            "আমরা আপনার জন্য উপযুক্ত পড়ার সময় সুপারিশ করব।"
+        ),
+        "class_n" to arrayOf("Class {0}", "कक्षा {0}", "इयत्ता {0}", "ক্লাস {0}"),
+        "board" to arrayOf("Board", "बोर्ड", "बोर्ड", "বোর্ড"),
+        "college" to arrayOf("College / Other", "कॉलेज / अन्य", "कॉलेज / इतर", "কলেজ / অন্যান্য"),
+        "class_label" to arrayOf("Class", "क्लास", "इयत्ता", "ক্লাস"),
+        "limit_title" to arrayOf(
+            "Daily Reels & Shorts limit",
+            "रोज़ की Reels/Shorts लिमिट",
+            "रोजची Reels/Shorts मर्यादा",
+            "দৈনিক Reels/Shorts সীমা"
+        ),
+        "limit_sub" to arrayOf(
+            "Works all day, even outside study time. After the limit, Reels & Shorts stay blocked until midnight.",
+            "पूरे दिन लागू, पढ़ाई के समय के बाहर भी। लिमिट पूरी होने पर आधी रात तक Reels/Shorts बंद रहेंगे।",
+            "दिवसभर लागू, अभ्यासाच्या वेळेबाहेरही. मर्यादा संपल्यावर मध्यरात्रीपर्यंत Reels/Shorts बंद राहतील.",
+            "সারাদিন প্রযোজ্য, পড়ার সময়ের বাইরেও। সীমা শেষ হলে মধ্যরাত পর্যন্ত Reels/Shorts বন্ধ থাকবে।"
+        ),
+        "limit_toggle" to arrayOf("Enable daily limit", "रोज़ की लिमिट चालू करो", "रोजची मर्यादा चालू करा", "দৈনিক সীমা চালু করুন"),
+        "limit_per_day" to arrayOf("Allowed per day", "रोज़ कितनी देख सकते हो", "दररोज किती पाहू शकता", "প্রতিদিন কতগুলো দেখতে পারবেন"),
+        "limit_locked" to arrayOf(
+            "Today's limit is already reached, so it is locked until tomorrow 🔒",
+            "आज की लिमिट पूरी हो चुकी है, इसलिए कल तक बदल नहीं सकते 🔒",
+            "आजची मर्यादा संपली आहे, म्हणून उद्यापर्यंत बदलता येणार नाही 🔒",
+            "আজকের সীমা শেষ, তাই কাল পর্যন্ত বদলানো যাবে না 🔒"
+        ),
+        "n_reels" to arrayOf("{0} reels", "{0} रील", "{0} रील्स", "{0}টি রিল"),
+        "limit_label" to arrayOf("Daily limit", "रोज़ की लिमिट", "रोजची मर्यादा", "দৈনিক সীমা"),
+        "today_reels" to arrayOf("Reels & Shorts today", "आज की Reels/Shorts", "आजच्या Reels/Shorts", "আজকের Reels/Shorts"),
+        "watched_of" to arrayOf("{0} / {1}", "{0} / {1}", "{0} / {1}", "{0} / {1}"),
+        "watched_n" to arrayOf("{0} watched", "{0} देखी", "{0} पाहिल्या", "{0}টি দেখা হয়েছে"),
+        "time_spent" to arrayOf("Time spent: {0} min", "समय: {0} मिनट", "वेळ: {0} मिनिटे", "সময়: {0} মিনিট"),
+        "limit_reached" to arrayOf(
+            "Daily limit reached. Reels & Shorts unlock tomorrow 🔒",
+            "आज की लिमिट पूरी। Reels/Shorts कल खुलेंगे 🔒",
+            "आजची मर्यादा संपली. Reels/Shorts उद्या सुरू होतील 🔒",
+            "আজকের সীমা শেষ। Reels/Shorts কাল খুলবে 🔒"
+        ),
+        "n_left" to arrayOf("Only {0} left today", "आज सिर्फ़ {0} बची हैं", "आज फक्त {0} उरल्या", "আজ আর মাত্র {0}টি বাকি"),
+        "last7" to arrayOf("Last 7 days", "पिछले 7 दिन", "मागील 7 दिवस", "গত ৭ দিন"),
+        "streak" to arrayOf("{0}-day streak 🔥", "{0} दिन की स्ट्रीक 🔥", "{0} दिवसांची स्ट्रीक 🔥", "{0} দিনের স্ট্রিক 🔥"),
+        "focus_today" to arrayOf("Focused today: {0} min", "आज का फोकस: {0} मिनट", "आजचा फोकस: {0} मिनिटे", "আজকের ফোকাস: {0} মিনিট"),
+        "exam_days" to arrayOf("{0} days to your exam 📅", "एग्ज़ाम में {0} दिन बाकी 📅", "परीक्षेला {0} दिवस बाकी 📅", "পরীক্ষার আর {0} দিন বাকি 📅"),
+        "exam_today" to arrayOf("Exam day! All the best 🍀", "आज एग्ज़ाम है! ऑल द बेस्ट 🍀", "आज परीक्षा आहे! शुभेच्छा 🍀", "আজ পরীক্ষা! শুভকামনা 🍀"),
+        "exam_date" to arrayOf("Exam date", "एग्ज़ाम की तारीख", "परीक्षेची तारीख", "পরীক্ষার তারিখ"),
+        "not_set" to arrayOf("Not set", "सेट नहीं है", "सेट नाही", "সেট নেই"),
+        "set" to arrayOf("Set", "सेट करो", "सेट करा", "সেট করুন"),
+        "clear" to arrayOf("Clear", "हटाओ", "काढा", "মুছুন"),
+        "profile" to arrayOf("Study profile", "स्टडी प्रोफ़ाइल", "अभ्यास प्रोफाइल", "স্টাডি প্রোফাইল"),
+        "strict" to arrayOf(
+            "Strict mode: solve a sum to stop focus",
+            "स्ट्रिक्ट मोड: फोकस रोकने के लिए सवाल हल करो",
+            "स्ट्रिक्ट मोड: फोकस थांबवण्यासाठी गणित सोडवा",
+            "স্ট্রিক্ট মোড: ফোকাস থামাতে অঙ্ক করুন"
+        ),
+        "strict_msg" to arrayOf("Solve to stop: {0} = ?", "रोकने के लिए हल करो: {0} = ?", "थांबवण्यासाठी सोडवा: {0} = ?", "থামাতে সমাধান করুন: {0} = ?")
     )
+
+    val classes = listOf(6, 7, 8, 9, 10, 11, 12, 13, 14)
+
+    fun classLabel(c: Context, v: Int): String = when (v) {
+        13 -> "JEE / NEET"
+        14 -> t(c, "college")
+        10, 12 -> f(c, "class_n", v) + " (" + t(c, "board") + ")"
+        in 6..12 -> f(c, "class_n", v)
+        else -> t(c, "not_set")
+    }
 
     private fun index(c: Context): Int {
         val i = langs.indexOfFirst { it.first == Prefs.lang(c) }
