@@ -8,6 +8,15 @@ import androidx.core.content.ContextCompat
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        // रोज़ का पढ़ाई का समय और अलार्म
+        if (i.action == Plan.A_WSTART) {
+            Plan.onWindowStart(c, i.getIntExtra("id", 0))
+            return
+        }
+        if (i.action == Plan.A_ALARM) {
+            Plan.onAlarm(c, i.getIntExtra("id", 0))
+            return
+        }
         // सेशन खत्म: नोटिफिकेशन दो और सर्विस रोको
         if (i.action == Scheduler.ACTION_END) {
             val end = Prefs.sessionEnd(c)
