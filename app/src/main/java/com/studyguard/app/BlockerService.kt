@@ -1,7 +1,16 @@
 package com.studyguard.app
 
 import android.accessibilityservice.AccessibilityService
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.TextView
+import androidx.core.app.NotificationCompat
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
@@ -41,11 +50,30 @@ class BlockerService : AccessibilityService() {
     private var lastReelsSeen = 0L
     private var lastCountAt = 0L
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("study_count", "Reel counter", NotificationManager.IMPORTANCE_LOW))
+        postCount()
+    }
+
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e == null) return
         val pkg = e.packageName?.toString() ?: return
-        if (pkg != IG && pkg != YT) return
+        if (pkg == packageName) return
         val now = SystemClock.uptimeMillis()
+
+        // पढ़ाई के समय पूरे ऐप ब्लॉक (चुने हुए)
+        if ((pkg != IG && pkg != YT) || (pkg == IG && Prefs.isActive(this) && P2.blockApps(this).contains(IG))) {
+            if (overlayView != null) hideOverlay()
+            if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
+            if (Prefs.isActive(this) && P2.blockApps(this).contains(pkg)) {
+                if (now - lastRun < 400) return
+                lastRun = now
+                block(S.t(this, "x_toast_app"))
+            }
+            return
+        }
 
         // अगला रील/शॉर्ट: स्वाइप पर स्क्रॉल इवेंट आता है
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
@@ -64,6 +92,7 @@ class BlockerService : AccessibilityService() {
             onReelsVisible(pkg, now, study)
         } else {
             inReels = false
+            hideOverlay()
             if (pkg == YT && study) handleYoutubeWatch(root) else noMatchSince = 0L
         }
         lastEventAt = now
@@ -76,11 +105,19 @@ class BlockerService : AccessibilityService() {
         val blockInStudy = study && (if (pkg == IG) Prefs.blockReels(this) else Prefs.blockShorts(this))
         if (blockInStudy) {
             inReels = false
+            hideOverlay()
             block()
+            return
+        }
+        if (P2.nightBlock(this) && Plan.inNight(this)) {
+            inReels = false
+            hideOverlay()
+            block(S.t(this, "x_night_toast"))
             return
         }
         if (isLimitReached()) {
             inReels = false
+            hideOverlay()
             block(S.t(this, "limit_reached"))
             return
         }
@@ -90,6 +127,7 @@ class BlockerService : AccessibilityService() {
             countOne(now)
         } else {
             Prefs.addReelMs(this, minOf(now - lastEventAt, 3000L))
+            showOverlay()
         }
     }
 
@@ -99,6 +137,7 @@ class BlockerService : AccessibilityService() {
         if (now - lastCountAt < 700) return // एक स्वाइप = एक गिनती
         if (isLimitReached()) {
             inReels = false
+            hideOverlay()
             block(S.t(this, "limit_reached"))
             return
         }
@@ -108,6 +147,8 @@ class BlockerService : AccessibilityService() {
     private fun countOne(now: Long) {
         lastCountAt = now
         val n = Prefs.addReel(this)
+        showOverlay()
+        postCount()
         if (Prefs.limitOn(this)) {
             val left = Prefs.limit(this) - n
             if (left in 1..3) {
@@ -124,27 +165,155 @@ class BlockerService : AccessibilityService() {
         }
     }
 
-    private fun handleYoutubeWatch(root: AccessibilityNodeInfo) {
-        val allowed = Prefs.channels(this)
-        if (allowed.isEmpty() || !hasAnyId(root, YT_WATCH_IDS)) {
-            noMatchSince = 0L
-            return
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val recheck = Runnable { recheckYoutube() }
+    private var lastDbg = ""
+
+    private class Check(val bad: Boolean, val msg: String, val dbg: String)
+
+    /** YouTube का वीडियो-पेज खुला है? id का नाम अलग-अलग वर्ज़न में बदलता है, इसलिए "player/watch" वाली id भी देखते हैं। */
+    private fun isWatchPage(root: AccessibilityNodeInfo): Boolean {
+        if (hasAnyId(root, YT_WATCH_IDS)) return true
+        return anyNode(root, 0) { n ->
+            val id = n.viewIdResourceName
+            id != null && id.startsWith("$YT:id/") &&
+                (id.contains("watch_") || id.contains("player")) &&
+                !id.contains("inline") && !id.contains("reel") && !id.contains("shorts")
         }
-        // वॉच पेज खुला है: देखो चुना हुआ चैनल दिख रहा है या नहीं
+    }
+
+    private fun evaluateYoutube(root: AccessibilityNodeInfo): Check {
+        if (!isWatchPage(root)) return Check(false, "", "watch page: NO")
         val sb = StringBuilder()
         collectText(root, 0, sb)
-        val text = sb.toString().lowercase()
-        if (allowed.any { text.contains(it) }) {
+        val text = sb.toString().take(2000).lowercase()
+
+        val channels = Prefs.channels(this)
+        if (channels.any { text.contains(it) }) return Check(false, "", "watch page: YES, channel allowed")
+        if (!P2.detect(this)) {
+            return Check(channels.isNotEmpty(), S.t(this, "toast_channel"), "watch page: YES, filter OFF")
+        }
+        val v = Detect.verdict(text, P2.keywords(this))
+        val strict = P2.detectStrict(this)
+        val bad = when (v) {
+            Detect.Verdict.STUDY -> false
+            Detect.Verdict.ENTERTAINMENT -> true
+            Detect.Verdict.UNKNOWN -> strict || channels.isNotEmpty()
+        }
+        val msg = if (v == Detect.Verdict.ENTERTAINMENT || strict) S.t(this, "x_toast_video") else S.t(this, "toast_channel")
+        return Check(bad, msg, "watch page: YES, verdict: $v, " + text.take(70).replace("\n", " "))
+    }
+
+    private fun saveDbg(d: String) {
+        if (d == lastDbg) return
+        lastDbg = d
+        val t = java.text.SimpleDateFormat("hh:mm:ss a", java.util.Locale.getDefault()).format(java.util.Date())
+        P2.setDbg(this, "$t  $d")
+    }
+
+    private fun handleYoutubeWatch(root: AccessibilityNodeInfo) {
+        val r = evaluateYoutube(root)
+        saveDbg(r.dbg)
+        if (!r.bad) {
             noMatchSince = 0L
+            handler.removeCallbacks(recheck)
             return
         }
         val now = SystemClock.uptimeMillis()
         if (noMatchSince == 0L) {
             noMatchSince = now
-        } else if (now - noMatchSince > 4000) { // चैनल का नाम लोड होने के लिए 4 सेकंड
+            handler.removeCallbacks(recheck)
+            handler.postDelayed(recheck, 3500) // टाइटल लोड होने का इंतज़ार, फिर दोबारा जाँचो
+        } else if (now - noMatchSince > 3500) {
             noMatchSince = 0L
-            block(S.t(this, "toast_channel"))
+            handler.removeCallbacks(recheck)
+            block(r.msg)
         }
+    }
+
+    private fun recheckYoutube() {
+        noMatchSince = 0L
+        if (!Prefs.isActive(this)) return
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != YT) return
+        val r = evaluateYoutube(root)
+        saveDbg(r.dbg)
+        if (r.bad) block(r.msg)
+    }
+
+    // ---------- स्क्रीन पर गिनती (ओवरले) और नोटिफिकेशन ----------
+    private var overlayView: TextView? = null
+
+    private fun counterText(): String {
+        val n = Prefs.reelCount(this)
+        return if (Prefs.limitOn(this)) "🎬 $n / ${Prefs.limit(this)}" else "🎬 $n"
+    }
+
+    private fun showOverlay() {
+        if (!P2.overlay(this)) return
+        try {
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            var v = overlayView
+            if (v == null) {
+                v = TextView(this)
+                v.textSize = 15f
+                v.setTextColor(Color.WHITE)
+                v.setPadding(28, 14, 28, 14)
+                val bg = GradientDrawable()
+                bg.cornerRadius = 60f
+                bg.setColor(Color.parseColor("#CC1A1C2E"))
+                v.background = bg
+                val lp = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                )
+                lp.gravity = Gravity.TOP or Gravity.END
+                lp.x = 24
+                lp.y = (resources.displayMetrics.density * 110).toInt()
+                wm.addView(v, lp)
+                overlayView = v
+            }
+            v.text = counterText()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun hideOverlay() {
+        val v = overlayView ?: return
+        try {
+            (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v)
+        } catch (_: Exception) {
+        }
+        overlayView = null
+    }
+
+    private fun postCount() {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (!P2.notifCount(this)) {
+            nm.cancel(7)
+            return
+        }
+        val n = Prefs.reelCount(this)
+        val text = if (Prefs.limitOn(this)) S.f(this, "x_count_notif2", n, Prefs.limit(this))
+        else S.f(this, "x_count_notif", n)
+        val nt = NotificationCompat.Builder(this, "study_count")
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .build()
+        nm.notify(7, nt)
+    }
+
+    override fun onDestroy() {
+        hideOverlay()
+        super.onDestroy()
     }
 
     private fun block(msg: String? = null) {
