@@ -78,10 +78,8 @@ fun MainActivity.studyPage(): View {
     col.addView(studyHero(), lp(MATCH, WRAP, 16))
     col.addView(miniRow(), lp(MATCH, WRAP, 14))
     col.addView(scheduleCard(), lp(MATCH, WRAP, 14))
-    col.addView(smartCard(), lp(MATCH, WRAP, 14))
-    col.addView(appsCard(), lp(MATCH, WRAP, 14))
-    col.addView(planCard(), lp(MATCH, WRAP, 14))
-    col.addView(accessCard(), lp(MATCH, WRAP, 14))
+    // क्या ब्लॉक करना है, परमिशन, प्लान: सब सेटिंग्स में हैं, यहाँ सिर्फ़ बदलने का बटन
+    col.addView(btn(t("x_block_edit"), false) { goTab(4) }, lp(MATCH, WRAP, 14))
     return col
 }
 
@@ -154,6 +152,7 @@ private fun MainActivity.miniRow(): LinearLayout {
     val st = tv(f("streak", Prefs.streak(this)), 15f, p.text, true)
     st.gravity = Gravity.CENTER
     sc.addView(st)
+    sc.addView(tv(f("focus_today", Prefs.focusMinToday(this)), 13f, p.sub))
     row.addView(sc, LinearLayout.LayoutParams(0, MATCH, 1f))
 
     val days = Prefs.daysToExam(this)
@@ -236,7 +235,7 @@ private fun MainActivity.pickWindow() {
 }
 
 /** स्मार्ट वीडियो फिल्टर। */
-private fun MainActivity.smartCard(): LinearLayout {
+fun MainActivity.smartCard(): LinearLayout {
     val c = card()
     c.addView(sectionTitle(t("x_smart_title"), t("x_smart_sub")))
     c.addView(switchRow(t("x_smart_on"), P2.detect(this)) {
@@ -256,6 +255,8 @@ private fun MainActivity.smartCard(): LinearLayout {
         ed.setOnClickListener { editKeywords() }
         row.addView(ed)
         c.addView(row)
+        val dbg = P2.dbg(this)
+        c.addView(info(t("x_dbg_title"), if (dbg.isEmpty()) t("x_dbg_none") else dbg))
     }
     return c
 }
@@ -276,7 +277,7 @@ private fun MainActivity.editKeywords() {
 }
 
 /** पढ़ाई के समय पूरे ऐप ब्लॉक। */
-private fun MainActivity.appsCard(): LinearLayout {
+fun MainActivity.appsCard(): LinearLayout {
     val c = card()
     c.addView(sectionTitle(t("x_apps_title")))
     val apps = listOf(
@@ -301,7 +302,7 @@ private fun MainActivity.appsCard(): LinearLayout {
     return c
 }
 
-private fun MainActivity.planCard(): LinearLayout {
+fun MainActivity.planCard(): LinearLayout {
     val c = card()
     val top = LinearLayout(this)
     top.orientation = LinearLayout.HORIZONTAL
@@ -331,7 +332,7 @@ private fun MainActivity.planCard(): LinearLayout {
     return c
 }
 
-private fun MainActivity.accessCard(): LinearLayout {
+fun MainActivity.accessCard(): LinearLayout {
     val c = card()
     val on = isA11yOn(this)
     c.addView(tv(t("acc_title"), 16f, p.text, true))
