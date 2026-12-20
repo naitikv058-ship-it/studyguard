@@ -45,4 +45,18 @@ object P2 {
     fun setRawWindows(c: Context, v: String) = sp(c).edit().putString("wins", v).apply()
     fun rawAlarms(c: Context): String = sp(c).getString("alms", "") ?: ""
     fun setRawAlarms(c: Context, v: String) = sp(c).edit().putString("alms", v).apply()
+
+    // ---------- अलार्म की आवाज़ ----------
+    fun toneUri(c: Context): String = sp(c).getString("toneUri", "") ?: ""
+    fun toneName(c: Context): String = sp(c).getString("toneName", "") ?: ""
+    fun setTone(c: Context, uri: String, name: String) =
+        sp(c).edit().putString("toneUri", uri).putString("toneName", name).apply()
+
+    // ---------- घड़ी टैब ----------
+    fun keepOn(c: Context): Boolean = sp(c).getBoolean("keepOn", false)
+    fun setKeepOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("keepOn", v).apply()
+
+    // ---------- आख़िरी YouTube जाँच (गड़बड़ी ढूँढने के लिए) ----------
+    fun dbg(c: Context): String = sp(c).getString("dbg", "") ?: ""
+    fun setDbg(c: Context, v: String) = sp(c).edit().putString("dbg", v).apply()
 }
