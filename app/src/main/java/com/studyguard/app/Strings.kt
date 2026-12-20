@@ -254,7 +254,14 @@ object S {
         return if (i < 0) 1 else i
     }
 
-    fun t(c: Context, k: String): String = m[k]?.getOrNull(index(c)) ?: k
+    /** v1.3 के नए टेक्स्ट सिर्फ़ English + हिन्दी में हैं: मराठी -> हिन्दी, बंगाली -> English */
+    fun t(c: Context, k: String): String {
+        val i = index(c)
+        val a = m[k]
+        if (a != null) return a.getOrNull(i) ?: k
+        val b = S2.m[k] ?: return k
+        return b.getOrNull(if (i == 0) 0 else if (i == 3) 0 else 1) ?: k
+    }
 
     fun f(c: Context, k: String, vararg a: Any): String {
         var s = t(c, k)
