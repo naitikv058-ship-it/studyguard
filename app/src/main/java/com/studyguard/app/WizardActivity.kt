@@ -11,17 +11,21 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
-/** सवाल-जवाब वाले अलग पेज: समय, चैनल, ब्लॉक, नींद चेक, सारांश। */
+/** सवाल-जवाब वाले अलग पेज: क्लास, समय, चैनल, ब्लॉक, रोज़ की लिमिट, नींद चेक, सारांश। */
 class WizardActivity : BaseActivity() {
 
     private var step = 0
-    private val total = 5
+    private val total = 7
     private var edit = false
 
+    private var cls = -1
     private var minutes = 120
+    private var minutesTouched = false
     private var channels = mutableListOf<String>()
     private var reels = true
     private var shorts = true
+    private var limitOn = false
+    private var limit = 30
     private var sleep = true
     private var interval = 30
     private var pending: EditText? = null
@@ -34,10 +38,14 @@ class WizardActivity : BaseActivity() {
 
     override fun build() {
         edit = intent.getBooleanExtra("edit", false)
+        cls = Prefs.studentClass(this)
         minutes = Prefs.focusMin(this)
+        minutesTouched = cls >= 0
         channels = Prefs.channelList(this).toMutableList()
         reels = Prefs.blockReels(this)
         shorts = Prefs.blockShorts(this)
+        limitOn = Prefs.limitOn(this)
+        limit = Prefs.limit(this)
         sleep = Prefs.sleepCheck(this)
         interval = Prefs.intervalMin(this)
 
@@ -83,7 +91,7 @@ class WizardActivity : BaseActivity() {
 
     private fun go(d: Int) {
         if (d > 0) {
-            if (step == 1) addPending()
+            if (step == 2) addPending()
             if (step == total - 1) {
                 finishPlan()
                 return
@@ -114,10 +122,12 @@ class WizardActivity : BaseActivity() {
         } else t("next")
 
         when (step) {
-            0 -> stepMinutes()
-            1 -> stepChannels()
-            2 -> stepBlock()
-            3 -> stepSleep()
+            0 -> stepClass()
+            1 -> stepMinutes()
+            2 -> stepChannels()
+            3 -> stepBlock()
+            4 -> stepLimit()
+            5 -> stepSleep()
             else -> stepSummary()
         }
     }
@@ -129,7 +139,28 @@ class WizardActivity : BaseActivity() {
         content.addView(s)
     }
 
-    // ---- स्टेप 1: समय ----
+    private fun suggestedMinutes(c: Int): Int = when (c) {
+        in 6..8 -> 60
+        9, 10 -> 150
+        11, 12 -> 180
+        13 -> 240
+        else -> 120
+    }
+
+    // ---- स्टेप 1: क्लास ----
+    private fun stepClass() {
+        heading(t("w0_title"), t("w0_sub"))
+        val list = S.classes
+        content.addView(
+            chipGrid(list.map { S.classLabel(this, it) to (it == cls) }, 2) { i ->
+                cls = list[i]
+                if (!minutesTouched) minutes = suggestedMinutes(cls)
+                render()
+            }
+        )
+    }
+
+    // ---- स्टेप 2: समय ----
     private fun stepMinutes() {
         heading(t("w1_title"), t("w1_sub"))
         val c = card()
@@ -140,12 +171,14 @@ class WizardActivity : BaseActivity() {
         ctrl.orientation = LinearLayout.HORIZONTAL
         ctrl.addView(btn("−15", false) {
             minutes = (minutes - 15).coerceAtLeast(15)
+            minutesTouched = true
             render()
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         val plusLp = LinearLayout.LayoutParams(0, WRAP, 1f)
         plusLp.leftMargin = dp(10)
         ctrl.addView(btn("+15", false) {
             minutes = (minutes + 15).coerceAtMost(720)
+            minutesTouched = true
             render()
         }, plusLp)
         c.addView(ctrl, lp(MATCH, WRAP, 14))
@@ -155,12 +188,13 @@ class WizardActivity : BaseActivity() {
         content.addView(
             chipGrid(values.map { f("n_min", it) to (it == minutes) }, 3) { i ->
                 minutes = values[i]
+                minutesTouched = true
                 render()
             }
         )
     }
 
-    // ---- स्टेप 2: चैनल ----
+    // ---- स्टेप 3: चैनल ----
     private fun addPending(): Boolean {
         val s = pending?.text?.toString()?.replace(",", " ")?.trim() ?: ""
         if (s.isEmpty()) return false
@@ -217,7 +251,7 @@ class WizardActivity : BaseActivity() {
         }
     }
 
-    // ---- स्टेप 3: ब्लॉक ----
+    // ---- स्टेप 4: स्टडी के समय क्या ब्लॉक ----
     private fun stepBlock() {
         heading(t("w3_title"), t("w3_sub"))
         val c = card()
@@ -237,7 +271,37 @@ class WizardActivity : BaseActivity() {
         content.addView(w, lp(MATCH, WRAP, 14))
     }
 
-    // ---- स्टेप 4: नींद चेक ----
+    // ---- स्टेप 5: रोज़ की Reels/Shorts लिमिट ----
+    private fun stepLimit() {
+        heading(t("limit_title"), t("limit_sub"))
+        if (Prefs.limitLocked(this)) {
+            val w = card()
+            w.addView(tv(t("limit_locked"), 15f, Color.parseColor("#F59E0B")))
+            content.addView(w)
+            return
+        }
+        val c = card()
+        c.addView(switchRow(t("limit_toggle"), limitOn) {
+            limitOn = it
+            render()
+        })
+        if (limitOn) {
+            val l = tv(t("limit_per_day"), 14f, p.sub)
+            l.setPadding(0, dp(10), 0, 0)
+            c.addView(l)
+            val values = listOf(10, 20, 30, 50, 100)
+            c.addView(
+                chipGrid(values.map { f("n_reels", it) to (it == limit) }, 3) { i ->
+                    limit = values[i]
+                    render()
+                }
+            )
+        }
+        content.addView(c)
+        accessibilityWarning()
+    }
+
+    // ---- स्टेप 6: नींद चेक ----
     private fun stepSleep() {
         heading(t("w4_title"), t("w4_sub"))
         val c = card()
@@ -260,10 +324,11 @@ class WizardActivity : BaseActivity() {
         content.addView(c)
     }
 
-    // ---- स्टेप 5: सारांश ----
+    // ---- स्टेप 7: सारांश ----
     private fun stepSummary() {
         heading(t("w5_title"), t("w5_sub"))
         val c = card()
+        c.addView(info(t("class_label"), S.classLabel(this, cls)))
         c.addView(info(t("focus_time"), f("n_min", minutes)))
         c.addView(
             info(
@@ -275,16 +340,25 @@ class WizardActivity : BaseActivity() {
         if (reels) blocked.add("Instagram Reels")
         if (shorts) blocked.add("YouTube Shorts")
         c.addView(info(t("blocked_label"), if (blocked.isEmpty()) t("nothing") else blocked.joinToString(", ")))
+        val limitText = if (Prefs.limitLocked(this)) f("n_reels", Prefs.limit(this))
+        else if (limitOn) f("n_reels", limit) else t("off")
+        c.addView(info(t("limit_label"), limitText))
         c.addView(info(t("sleep_label"), if (sleep) f("every_n", interval) else t("off")))
         content.addView(c)
-        if (reels || shorts) accessibilityWarning()
+        if (reels || shorts || limitOn) accessibilityWarning()
     }
 
     private fun finishPlan() {
+        Prefs.setStudentClass(this, cls)
         Prefs.setFocusMin(this, minutes)
         Prefs.setChannels(this, channels.joinToString(","))
         Prefs.setBlockReels(this, reels)
         Prefs.setBlockShorts(this, shorts)
+        // आज की लिमिट पूरी हो चुकी हो तो उसे बदलने नहीं देते
+        if (!Prefs.limitLocked(this)) {
+            Prefs.setLimitOn(this, limitOn)
+            Prefs.setLimit(this, limit)
+        }
         Prefs.setSleepCheck(this, sleep)
         Prefs.setIntervalMin(this, interval)
         if (edit) {
