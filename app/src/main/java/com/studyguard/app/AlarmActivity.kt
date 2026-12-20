@@ -35,7 +35,7 @@ class AlarmActivity : Activity() {
             setBackgroundColor(Color.parseColor("#B71C1C"))
         }
         root.addView(TextView(this).apply {
-            text = S.t(this@AlarmActivity, "alarm_title")
+            text = intent.getStringExtra("title") ?: S.t(this@AlarmActivity, "alarm_title")
             textSize = 26f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -79,6 +79,8 @@ class AlarmActivity : Activity() {
             getSystemService(NotificationManager::class.java).cancel(StudyService.ID_ALARM)
             Prefs.setWaiting(this, false)
             Scheduler.scheduleNextCheck(this)
+            // सेशन चालू नहीं है तो सर्विस भी बंद करो (जागने/रोज़ के अलार्म के बाद)
+            if (!Prefs.isActive(this)) StudyService.stop(this)
             finish()
         } else {
             Toast.makeText(this, S.t(this, "wrong"), Toast.LENGTH_SHORT).show()
