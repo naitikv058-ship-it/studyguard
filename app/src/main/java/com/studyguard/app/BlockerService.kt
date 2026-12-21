@@ -64,10 +64,10 @@ class BlockerService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
 
         // पढ़ाई के समय पूरे ऐप ब्लॉक (चुने हुए)
-        if ((pkg != IG && pkg != YT) || (pkg == IG && Prefs.isActive(this) && P2.blockApps(this).contains(IG))) {
+        if ((pkg != IG && pkg != YT) || (pkg == IG && Plan.studyOn(this) && P2.blockApps(this).contains(IG))) {
             if (overlayView != null) hideOverlay()
             if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
-            if (Prefs.isActive(this) && P2.blockApps(this).contains(pkg)) {
+            if (Plan.studyOn(this) && P2.blockApps(this).contains(pkg)) {
                 if (now - lastRun < 400) return
                 lastRun = now
                 block(S.t(this, "x_toast_app"))
@@ -84,7 +84,7 @@ class BlockerService : AccessibilityService() {
         if (now - lastRun < 400) return
         lastRun = now
         val root = rootInActiveWindow ?: return
-        val study = Prefs.isActive(this)
+        val study = Plan.studyOn(this)
 
         val reels = if (pkg == IG) isInstagramReels(root) else hasAnyId(root, YT_SHORTS_IDS)
         if (reels) {
@@ -195,12 +195,27 @@ class BlockerService : AccessibilityService() {
         }
         val v = Detect.verdict(text, P2.keywords(this))
         val strict = P2.detectStrict(this)
+        val msgVideo = S.t(this, "x_toast_video")
+
+        // Gemini AI: शब्दों से पता न चले तब पूछो (या "हमेशा पूछो" चालू हो तब हर बार)
+        if (P2.aiOn(this) && P2.aiKey(this).isNotEmpty() && (v == Detect.Verdict.UNKNOWN || P2.aiAlways(this))) {
+            val k = Ai.keyOf(text)
+            val ans = Ai.cached(k)
+            if (ans != null) {
+                return Check(!ans, msgVideo, "AI: " + (if (ans) "STUDY" else "OTHER") + ", keyword: $v, " + text.take(60).replace("\n", " "))
+            }
+            if (Ai.canAsk(k)) {
+                Ai.ask(this, k, text) { handler.post { recheckYoutube() } }
+                return Check(false, msgVideo, "AI: पूछ रहा हूँ…")
+            }
+            // AI अभी जवाब नहीं दे पा रहा (पूछा जा रहा है या गड़बड़ी): पुराने तरीके से चलो
+        }
         val bad = when (v) {
             Detect.Verdict.STUDY -> false
             Detect.Verdict.ENTERTAINMENT -> true
             Detect.Verdict.UNKNOWN -> strict || channels.isNotEmpty()
         }
-        val msg = if (v == Detect.Verdict.ENTERTAINMENT || strict) S.t(this, "x_toast_video") else S.t(this, "toast_channel")
+        val msg = if (v == Detect.Verdict.ENTERTAINMENT || strict) msgVideo else S.t(this, "toast_channel")
         return Check(bad, msg, "watch page: YES, verdict: $v, " + text.take(70).replace("\n", " "))
     }
 
@@ -233,7 +248,7 @@ class BlockerService : AccessibilityService() {
 
     private fun recheckYoutube() {
         noMatchSince = 0L
-        if (!Prefs.isActive(this)) return
+        if (!Plan.studyOn(this)) return
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != YT) return
         val r = evaluateYoutube(root)
