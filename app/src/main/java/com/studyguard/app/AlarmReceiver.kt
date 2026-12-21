@@ -13,6 +13,10 @@ class AlarmReceiver : BroadcastReceiver() {
             Plan.onWindowStart(c, i.getIntExtra("id", 0))
             return
         }
+        if (i.action == Plan.A_BREAKEND) {
+            Plan.onBreakEnd(c)
+            return
+        }
         if (i.action == Plan.A_ALARM) {
             Plan.onAlarm(c, i.getIntExtra("id", 0))
             return
@@ -31,6 +35,8 @@ class AlarmReceiver : BroadcastReceiver() {
             StudyService.stop(c)
             return
         }
+        // ब्रेक चल रहा है तो नींद-चेक नहीं
+        if (Plan.onBreak(c) && (i.action == Scheduler.ACTION_CHECK || i.action == Scheduler.ACTION_DEADLINE)) return
         when (i.action) {
             Scheduler.ACTION_CHECK -> {
                 val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
