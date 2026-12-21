@@ -28,6 +28,7 @@ class MainActivity : BaseActivity() {
     var fillV: View? = null
     var restV: View? = null
     var builtActive = false
+    var builtBreak = false
     private var asked = false
     var tab = 0
     var full = false
@@ -92,6 +93,7 @@ class MainActivity : BaseActivity() {
         restV = null
         tickHook = null
         builtActive = Prefs.isActive(this)
+        builtBreak = Plan.onBreak(this)
         if (tab == 1 && P2.keepOn(this)) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
@@ -253,13 +255,14 @@ class MainActivity : BaseActivity() {
     private fun update() {
         tickHook?.invoke()
         val active = Prefs.isActive(this)
-        if (tab == 0 && active != builtActive) {
+        val brk = Plan.onBreak(this)
+        if (tab == 0 && (active != builtActive || brk != builtBreak)) {
             showTab()
             return
         }
         if (!active) return
-        val end = Prefs.sessionEnd(this)
-        val start = Prefs.sessionStart(this)
+        val end = if (brk) P2.breakUntil(this) else Prefs.sessionEnd(this)
+        val start = if (brk) P2.breakStart(this) else Prefs.sessionStart(this)
         val now = System.currentTimeMillis()
         val left = (end - now).coerceAtLeast(0L)
         val s = left / 1000
