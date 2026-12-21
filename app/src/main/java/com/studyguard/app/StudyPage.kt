@@ -78,6 +78,7 @@ fun MainActivity.studyPage(): View {
     col.addView(studyHero(), lp(MATCH, WRAP, 16))
     col.addView(miniRow(), lp(MATCH, WRAP, 14))
     col.addView(scheduleCard(), lp(MATCH, WRAP, 14))
+    col.addView(breaksCard(), lp(MATCH, WRAP, 14))
     // क्या ब्लॉक करना है, परमिशन, प्लान: सब सेटिंग्स में हैं, यहाँ सिर्फ़ बदलने का बटन
     col.addView(btn(t("x_block_edit"), false) { goTab(4) }, lp(MATCH, WRAP, 14))
     return col
@@ -90,6 +91,36 @@ private fun MainActivity.studyHero(): LinearLayout {
     h.setPadding(dp(22), dp(26), dp(22), dp(22))
     h.background = grad(this, p, 28)
     val soft = Color.parseColor("#CCFFFFFF")
+
+    if (builtActive && Plan.onBreak(this)) {
+        h.addView(tv(t("x_on_break"), 18f, Color.WHITE, true))
+        val big = tv("00:00:00", 54f, Color.WHITE, true)
+        big.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        big.setPadding(0, dp(8), 0, 0)
+        timeTv = big
+        h.addView(big)
+        h.addView(tv(t("x_break_left"), 14f, soft))
+        val track = LinearLayout(this)
+        track.orientation = LinearLayout.HORIZONTAL
+        track.background = rbg(this, Color.parseColor("#33FFFFFF"), 4)
+        val fill = View(this)
+        fill.background = rbg(this, Color.WHITE, 4)
+        val rest = View(this)
+        fillV = fill
+        restV = rest
+        track.addView(fill, LinearLayout.LayoutParams(0, MATCH, 0f))
+        track.addView(rest, LinearLayout.LayoutParams(0, MATCH, 100f))
+        h.addView(track, lp(MATCH, dp(8), 18))
+        val back = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(P2.breakUntil(this)))
+        val rs = tv(f("x_break_resume", back), 14f, soft)
+        rs.setPadding(0, dp(12), 0, dp(18))
+        h.addView(rs)
+        h.addView(pill(t("x_back_study"), true) {
+            Plan.endBreak(this, false)
+            showTab()
+        }, lp(MATCH, WRAP))
+        return h
+    }
 
     if (builtActive) {
         h.addView(tv(t("focus_on"), 15f, soft, true))
@@ -117,10 +148,33 @@ private fun MainActivity.studyHero(): LinearLayout {
         val ends = tv(f("ends_at", end), 14f, soft)
         ends.setPadding(0, dp(12), 0, dp(18))
         h.addView(ends)
+        val left = Plan.breaksLeft(this)
+        if (left > 0) {
+            h.addView(pill(f("x_take_break", left), true) { chooseBreak() }, lp(MATCH, WRAP, 0))
+            val sp = View(this)
+            h.addView(sp, lp(MATCH, dp(10)))
+        } else {
+            val nb = tv(t("x_no_breaks"), 13f, soft)
+            nb.gravity = Gravity.CENTER
+            nb.setPadding(0, 0, 0, dp(10))
+            h.addView(nb)
+        }
         if (Plan.lockedNow(this)) {
             val lk = tv(f("x_locked_now", end), 15f, Color.WHITE, true)
             lk.gravity = Gravity.CENTER
             h.addView(lk, lp(MATCH, WRAP))
+            val un = tv(t("x_unlock"), 14f, soft, true)
+            un.gravity = Gravity.CENTER
+            un.setPadding(0, dp(14), 0, dp(4))
+            un.setOnClickListener {
+                hardSums({
+                    P2.setSkipUntil(this, Plan.windowEndNow(this))
+                    Plan.endBreak(this, false)
+                    Session.stop(this)
+                    showTab()
+                })
+            }
+            h.addView(un)
         } else {
             h.addView(pill(t("stop"), false) { confirmStop() }, lp(MATCH, WRAP))
         }
@@ -178,40 +232,37 @@ private fun MainActivity.scheduleCard(): LinearLayout {
     if (ws.isEmpty()) {
         c.addView(tv(t("x_sched_none"), 14f, p.sub))
     }
-    if (Plan.lockedNow(this)) {
-        // लॉक के दौरान समय बदलना/हटाना बंद, वरना चकमा दे सकते हैं
-        for (w in ws) {
-            val r = tv(Plan.fmt(w.start) + " – " + Plan.fmt(w.end), 16f, if (w.on) p.text else p.sub, true)
-            r.setPadding(0, dp(8), 0, dp(4))
-            c.addView(r)
-        }
-        val lk = tv(f("x_locked_now", SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(Plan.windowEndNow(this)))), 14f, p.accent, true)
-        lk.setPadding(0, dp(10), 0, 0)
-        c.addView(lk)
-        return c
-    }
     for (w in ws) {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
         row.addView(
-            switchRow(Plan.fmt(w.start) + " – " + Plan.fmt(w.end), w.on) {
-                Plan.setWindowOn(this, w.id, it)
-                showTab()
+            switchRow(Plan.fmt(w.start) + " – " + Plan.fmt(w.end), w.on) { on ->
+                guard {
+                    Plan.setWindowOn(this, w.id, on)
+                    showTab()
+                }
             },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         val del = tv("🗑", 20f)
         del.setPadding(dp(14), dp(6), dp(4), dp(6))
         del.setOnClickListener {
-            Plan.removeWindow(this, w.id)
-            showTab()
+            guard {
+                Plan.removeWindow(this, w.id)
+                showTab()
+            }
         }
         row.addView(del)
         c.addView(row)
     }
     c.addView(btn(t("x_sched_add"), false) { pickWindow() }, lp(MATCH, WRAP, 12))
-    c.addView(switchRow(t("x_lock_toggle"), P2.lockSched(this)) { P2.setLockSched(this, it) })
+    c.addView(switchRow(t("x_lock_toggle"), P2.lockSched(this)) { on ->
+        guard {
+            P2.setLockSched(this, on)
+            showTab()
+        }
+    })
     return c
 }
 
@@ -220,8 +271,19 @@ private fun MainActivity.pickWindow() {
         val start = h1 * 60 + m1
         val d2 = TimePickerDialog(this, { _, h2, m2 ->
             val end = h2 * 60 + m2
+            val len = if (end > start) end - start else end + 1440 - start
             if (end == start) {
                 Toast.makeText(this, t("x_pick_end"), Toast.LENGTH_SHORT).show()
+            } else if (len > 360) {
+                AlertDialog.Builder(this)
+                    .setTitle(Plan.fmt(start) + " – " + Plan.fmt(end))
+                    .setMessage(f("x_long_warn", len / 60))
+                    .setPositiveButton(t("x_yes_add")) { _, _ ->
+                        Plan.addWindow(this, start, end)
+                        showTab()
+                    }
+                    .setNegativeButton(t("x_cancel"), null)
+                    .show()
             } else {
                 Plan.addWindow(this, start, end)
                 showTab()
@@ -384,5 +446,90 @@ fun MainActivity.confirmStop() {
             showTab()
         }
         .setNegativeButton(t("keep_going"), null)
+        .show()
+}
+
+// ---------- ब्रेक ----------
+
+private fun MainActivity.breaksCard(): LinearLayout {
+    val c = card()
+    c.addView(sectionTitle(t("x_breaks_title"), t("x_breaks_sub")))
+    val values = listOf(0, 1, 2, 3, 4, 5)
+    c.addView(
+        chipGrid(values.map { it.toString() to (it == P2.breaksPer(this)) }, 6) { i ->
+            P2.setBreaksPer(this, values[i])
+            showTab()
+        }
+    )
+    return c
+}
+
+private fun MainActivity.chooseBreak() {
+    val mins = listOf(5, 10, 15, 30)
+    val items = mins.map { f("x_break_min", it) } + t("x_break_custom")
+    AlertDialog.Builder(this)
+        .setTitle(t("x_break_pick"))
+        .setItems(items.toTypedArray()) { _, which ->
+            if (which < mins.size) {
+                Plan.startBreak(this, mins[which])
+                showTab()
+            } else {
+                val et = EditText(this)
+                et.inputType = InputType.TYPE_CLASS_NUMBER
+                et.hint = t("x_break_hint")
+                AlertDialog.Builder(this)
+                    .setTitle(t("x_break_pick"))
+                    .setView(et)
+                    .setPositiveButton(t("x_ok")) { _, _ ->
+                        val v = et.text.toString().trim().toIntOrNull()
+                        if (v != null && v in 1..120) {
+                            Plan.startBreak(this, v)
+                            showTab()
+                        }
+                    }
+                    .setNegativeButton(t("x_cancel"), null)
+                    .show()
+            }
+        }
+        .show()
+}
+
+// ---------- लॉक के दौरान बदलाव: 3 कठिन सवाल हल करने पर ही ----------
+
+/** लॉक चालू है तो पहले 3 सवाल हल करवाओ, वरना सीधे काम करो। */
+fun MainActivity.guard(ok: () -> Unit) {
+    if (Plan.lockedNow(this)) hardSums(ok) else ok()
+}
+
+fun MainActivity.hardSums(onOk: () -> Unit) {
+    askSum(3, onOk)
+}
+
+private fun MainActivity.askSum(left: Int, onOk: () -> Unit) {
+    if (left == 0) {
+        onOk()
+        return
+    }
+    val x = Random.nextInt(23, 98)
+    val y = Random.nextInt(6, 19)
+    val z = Random.nextInt(50, 400)
+    val answer = x * y + z
+    val et = EditText(this)
+    et.inputType = InputType.TYPE_CLASS_NUMBER
+    et.hint = t("alarm_hint")
+    AlertDialog.Builder(this)
+        .setTitle(t("x_hard_title"))
+        .setMessage(f("x_hard_msg", left, "$x × $y + $z"))
+        .setView(et)
+        .setCancelable(false)
+        .setPositiveButton(t("x_ok")) { _, _ ->
+            if (et.text.toString().trim().toIntOrNull() == answer) {
+                askSum(left - 1, onOk)
+            } else {
+                Toast.makeText(this, t("wrong"), Toast.LENGTH_SHORT).show()
+                showTab()
+            }
+        }
+        .setNegativeButton(t("x_cancel")) { _, _ -> showTab() }
         .show()
 }
