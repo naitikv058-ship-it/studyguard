@@ -59,4 +59,32 @@ object P2 {
     // ---------- आख़िरी YouTube जाँच (गड़बड़ी ढूँढने के लिए) ----------
     fun dbg(c: Context): String = sp(c).getString("dbg", "") ?: ""
     fun setDbg(c: Context, v: String) = sp(c).edit().putString("dbg", v).apply()
+
+    // ---------- Gemini AI ----------
+    fun aiOn(c: Context): Boolean = sp(c).getBoolean("aiOn", false)
+    fun setAiOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("aiOn", v).apply()
+    fun aiKey(c: Context): String = sp(c).getString("aiKey", "") ?: ""
+    fun setAiKey(c: Context, v: String) = sp(c).edit().putString("aiKey", v.trim()).apply()
+    fun aiModel(c: Context): String = sp(c).getString("aiModel", "gemini-2.5-flash") ?: "gemini-2.5-flash"
+    fun setAiModel(c: Context, v: String) = sp(c).edit().putString("aiModel", v.trim()).apply()
+    fun aiAlways(c: Context): Boolean = sp(c).getBoolean("aiAlways", false)
+    fun setAiAlways(c: Context, v: Boolean) = sp(c).edit().putBoolean("aiAlways", v).apply()
+    fun aiNote(c: Context): String = sp(c).getString("aiNote", "") ?: ""
+    fun setAiNote(c: Context, v: String) = sp(c).edit().putString("aiNote", v).apply()
+
+    // ---------- ब्रेक ----------
+    fun breakUntil(c: Context): Long = sp(c).getLong("brkUntil", 0L)
+    fun breakStart(c: Context): Long = sp(c).getLong("brkStart", 0L)
+    fun setBreak(c: Context, start: Long, until: Long) =
+        sp(c).edit().putLong("brkStart", start).putLong("brkUntil", until).apply()
+    fun breaksPer(c: Context): Int = sp(c).getInt("brkPer", 2)
+    fun setBreaksPer(c: Context, v: Int) = sp(c).edit().putInt("brkPer", v).apply()
+    fun breakUsed(c: Context): Int = sp(c).getInt("brkUsed", 0)
+    fun breakSess(c: Context): Long = sp(c).getLong("brkSess", 0L)
+    fun setBreakUsed(c: Context, sess: Long, used: Int) =
+        sp(c).edit().putLong("brkSess", sess).putInt("brkUsed", used).apply()
+
+    // ---------- इमरजेंसी अनलॉक: आज के इस समय को छोड़ दिया ----------
+    fun skipUntil(c: Context): Long = sp(c).getLong("skipUntil", 0L)
+    fun setSkipUntil(c: Context, v: Long) = sp(c).edit().putLong("skipUntil", v).apply()
 }
