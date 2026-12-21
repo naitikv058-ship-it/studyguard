@@ -3,6 +3,40 @@ package com.studyguard.app
 /** v1.3 के नए टेक्स्ट: क्रम English, हिन्दी */
 object S2 {
     val m: Map<String, Array<String>> = mapOf(
+        "x_ai_title" to arrayOf("Gemini AI check", "Gemini AI से जाँच"),
+        "x_ai_sub" to arrayOf(
+            "When keywords can't tell, the video title and channel text is sent to Google Gemini to decide study or not. Needs internet and your own free API key from aistudio.google.com.",
+            "शब्दों से पता न चले तो वीडियो का टाइटल और चैनल Google Gemini को भेजकर पूछता है कि पढ़ाई का है या नहीं। इंटरनेट और aistudio.google.com की अपनी फ्री API key चाहिए।"
+        ),
+        "x_ai_on" to arrayOf("Use Gemini AI", "Gemini AI इस्तेमाल करो"),
+        "x_ai_key" to arrayOf("API key", "API key"),
+        "x_ai_key_set" to arrayOf("Paste / change key", "key डालो या बदलो"),
+        "x_ai_model" to arrayOf("Model name", "मॉडल का नाम"),
+        "x_ai_always" to arrayOf("Always ask AI (don't trust keywords)", "हमेशा AI से पूछो (शब्दों पर भरोसा नहीं)"),
+        "x_ai_test" to arrayOf("Test AI", "AI टेस्ट करो"),
+        "x_ai_status" to arrayOf("Last AI result", "AI का आख़िरी नतीजा"),
+        "x_ai_testing" to arrayOf("Testing…", "जाँच हो रही है…"),
+        "x_on_break" to arrayOf("☕ Break time", "☕ ब्रेक का समय"),
+        "x_break_left" to arrayOf("Break time left", "ब्रेक का समय बचा"),
+        "x_back_study" to arrayOf("Back to study now", "अभी वापस पढ़ाई पर"),
+        "x_take_break" to arrayOf("☕ Take a break ({0} left)", "☕ ब्रेक लो ({0} बचे)"),
+        "x_no_breaks" to arrayOf("No breaks left in this session", "इस सेशन में कोई ब्रेक नहीं बचा"),
+        "x_break_pick" to arrayOf("How long a break?", "कितने मिनट का ब्रेक?"),
+        "x_break_min" to arrayOf("{0} min", "{0} मिनट"),
+        "x_break_custom" to arrayOf("Type your own…", "अपना समय लिखो…"),
+        "x_break_hint" to arrayOf("Minutes (1 to 120)", "मिनट (1 से 120)"),
+        "x_break_resume" to arrayOf("Study resumes at {0}", "{0} पर पढ़ाई फिर शुरू होगी"),
+        "x_break_over" to arrayOf("Break over! Back to study 📚", "ब्रेक खत्म! वापस पढ़ाई पर 📚"),
+        "x_breaks_title" to arrayOf("Breaks per study session", "हर पढ़ाई के सेशन में ब्रेक"),
+        "x_breaks_sub" to arrayOf(
+            "e.g. 2 breaks in a 2 hour session. You choose how long each break is when you take it.",
+            "जैसे 2 घंटे में 2 ब्रेक। हर ब्रेक कितने मिनट का हो, ये लेते समय चुनोगे।"
+        ),
+        "x_unlock" to arrayOf("🔓 Emergency unlock", "🔓 इमरजेंसी अनलॉक"),
+        "x_hard_title" to arrayOf("Locked: solve to continue", "लॉक है: आगे बढ़ने के लिए हल करो"),
+        "x_hard_msg" to arrayOf("{0} left. Solve: {1}", "{0} सवाल बचे। हल करो: {1}"),
+        "x_long_warn" to arrayOf("This study time is {0} hours long. Is that right?", "ये पढ़ाई का समय {0} घंटे का है। सही है?"),
+        "x_yes_add" to arrayOf("Yes, add it", "हाँ, जोड़ दो"),
         "x_tab_clock" to arrayOf("Clock", "घड़ी"),
         "x_studied_now" to arrayOf("Studying: {0} min in this session", "इस सेशन में पढ़ाई: {0} मिनट"),
         "x_no_session" to arrayOf("No study session running", "अभी पढ़ाई का सेशन चालू नहीं"),
