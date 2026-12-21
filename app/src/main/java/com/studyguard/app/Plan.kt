@@ -20,6 +20,7 @@ data class Alm(val id: Int, val min: Int, val on: Boolean, val label: String)
 object Plan {
     const val A_WSTART = "com.studyguard.app.WSTART"
     const val A_ALARM = "com.studyguard.app.ALARM"
+    const val A_BREAKEND = "com.studyguard.app.BREAKEND"
     const val ID_WAKE = 1
     const val ID_BED = 2
     private const val MIN_MS = 60_000L
@@ -120,6 +121,7 @@ object Plan {
 
     /** अभी कोई पढ़ाई का समय चल रहा हो तो उसके खत्म होने का समय (ms), वरना 0 */
     fun windowEndNow(c: Context, now: Long = System.currentTimeMillis()): Long {
+        if (now < P2.skipUntil(c)) return 0L
         for (w in windows(c)) {
             if (!w.on || w.start == w.end) continue
             val len = lenMin(w) * MIN_MS
@@ -147,7 +149,7 @@ object Plan {
     // ---------- अलार्म शेड्यूल ----------
     private fun pi(c: Context, action: String, id: Int): PendingIntent =
         PendingIntent.getBroadcast(
-            c, (if (action == A_WSTART) 5000 else 6000) + id,
+            c, (if (action == A_WSTART) 5000 else if (action == A_BREAKEND) 7000 else 6000) + id,
             Intent(c, AlarmReceiver::class.java).setAction(action).putExtra("id", id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -250,4 +252,54 @@ object Plan {
             }
         }
     }
+
+    // ---------- ब्रेक ----------
+    fun onBreak(c: Context): Boolean =
+        Prefs.isActive(c) && System.currentTimeMillis() < P2.breakUntil(c)
+
+    /** पढ़ाई सच में चालू है (ब्रेक नहीं चल रहा)? ब्लॉकिंग इसी पर चलती है। */
+    fun studyOn(c: Context): Boolean = Prefs.isActive(c) && !onBreak(c)
+
+    fun breaksLeft(c: Context): Int {
+        val used = if (P2.breakSess(c) == Prefs.sessionStart(c)) P2.breakUsed(c) else 0
+        return (P2.breaksPer(c) - used).coerceAtLeast(0)
+    }
+
+    fun startBreak(c: Context, minutes: Int) {
+        if (!Prefs.isActive(c) || onBreak(c) || breaksLeft(c) <= 0) return
+        val now = System.currentTimeMillis()
+        var ms = minutes.coerceIn(1, 120) * MIN_MS
+        val sEnd = Prefs.sessionEnd(c)
+        if (windowEndNow(c, now) > 0L) {
+            // रोज़ के तय समय में ब्रेक उसी में से कटता है, खत्म होने के समय के बाद नहीं जा सकता
+            ms = minOf(ms, sEnd - now - MIN_MS)
+            if (ms < MIN_MS) return
+        } else {
+            // एक बार वाले टाइमर में ब्रेक जितना समय जुड़ जाता है
+            Prefs.setSessionEnd(c, sEnd + ms)
+            Scheduler.schedule(c, Scheduler.ACTION_END, sEnd + ms)
+        }
+        val until = now + ms
+        P2.setBreak(c, now, until)
+        val sess = Prefs.sessionStart(c)
+        val used = if (P2.breakSess(c) == sess) P2.breakUsed(c) else 0
+        P2.setBreakUsed(c, sess, used + 1)
+        Scheduler.cancel(c, Scheduler.ACTION_CHECK)
+        Scheduler.cancel(c, Scheduler.ACTION_DEADLINE)
+        Prefs.setWaiting(c, false)
+        setAt(c, A_BREAKEND, 0, until)
+    }
+
+    /** ब्रेक खत्म करो (यूज़र ने बटन दबाया, या समय पूरा हुआ)। */
+    fun endBreak(c: Context, ringIt: Boolean) {
+        if (P2.breakUntil(c) == 0L) return
+        P2.setBreak(c, 0L, 0L)
+        cancelAt(c, A_BREAKEND, 0)
+        if (Prefs.isActive(c)) {
+            Scheduler.scheduleNextCheck(c)
+            if (ringIt) ring(c, S.t(c, "x_break_over"), "")
+        }
+    }
+
+    fun onBreakEnd(c: Context) = endBreak(c, true)
 }
